@@ -1,8 +1,22 @@
 import { products } from "./products.js";
 
-const imagePath = (filename) => encodeURIComponent(filename).replaceAll("%2F", "/");
-const whatsappUrl = (message) => `https://wa.me/919015763074?text=${encodeURIComponent(message)}`;
-const categories = ["All pieces", ...new Set(products.map((product) => product.category))];
+const imagePath = (filename) => encodeURIComponent(`products/${filename}`).replaceAll("%2F", "/");
+const whatsappUrl = (product) => {
+  const wholesalePrice = product.wholesalePrice ?? "Not listed in supplied catalogue; please confirm";
+  const message = `Hello Twins Enterprise,
+
+I am interested in the following product:
+
+Product Name: ${product.name}
+Wholesale Price: ${wholesalePrice}
+Minimum Order Quantity: 50 pieces
+
+Please share more details regarding availability and ordering.
+
+Thank you.`;
+  return `https://wa.me/919015763074?text=${encodeURIComponent(message)}`;
+};
+const categories = [...new Set(products.map((product) => product.category))];
 
 const grid = document.querySelector("#product-grid");
 const filters = document.querySelector("#category-filters");
@@ -11,28 +25,43 @@ const resultCount = document.querySelector("#result-count");
 const emptyState = document.querySelector("#empty-state");
 const homeView = document.querySelector("#home-view");
 const detailView = document.querySelector("#product-view");
-let activeCategory = "All pieces";
+const categoryOverview = document.querySelector("#category-overview");
+let activeCategory = "All products";
 let query = "";
 
 function productCard(product) {
   const image = imagePath(product.image);
+  const price = product.wholesalePrice ?? "Not listed in supplied catalogue";
   return `
     <article class="product-card">
       <a class="product-card-image" href="?product=${encodeURIComponent(product.id)}" aria-label="View ${product.name} details">
-        <img src="${image}" alt="${product.name} — original product catalogue artwork" loading="lazy" width="816" height="816">
-        <span class="card-view">View piece <span aria-hidden="true">↗</span></span>
+        <img src="${image}" alt="${product.name}" loading="lazy">
+        <span class="card-view">View product <span aria-hidden="true">↗</span></span>
       </a>
       <div class="product-card-info">
-        <div class="product-card-meta"><span>${product.category}</span><span aria-hidden="true">·</span><span>${product.materials?.[0] ?? "Details in catalogue"}</span></div>
+        <div class="product-card-meta"><span>${product.category}</span><span aria-hidden="true">·</span><span>${product.material ?? "Details not listed"}</span></div>
         <h3><a href="?product=${encodeURIComponent(product.id)}">${product.name}</a></h3>
-        <p>${product.description}</p>
-        <a class="card-inquiry" href="${whatsappUrl(`Hello Twins Enterprises, I would like to enquire about the ${product.name}.`)}" target="_blank" rel="noopener noreferrer">Enquire about this piece <span aria-hidden="true">↗</span></a>
+        <p class="product-card-description">${product.description}</p>
+        <p class="product-card-price"><span>Wholesale price:</span> ${price}</p>
+        <p class="product-card-moq">Minimum order: ${product.minimumOrderQuantity} pieces</p>
+        <a class="card-inquiry" href="${whatsappUrl(product)}" target="_blank" rel="noopener noreferrer">Enquire Now <span aria-hidden="true">↗</span></a>
       </div>
     </article>`;
 }
 
+function renderCategoryOverview() {
+  categoryOverview.innerHTML = categories.map((category, index) => `
+    <a class="category-tile" href="#collection" data-category-link="${category}">
+      <span class="category-number">${String(index + 1).padStart(2, "0")}</span>
+      <span class="category-name">${category}</span>
+      <span class="category-arrow" aria-hidden="true">↗</span>
+    </a>
+  `).join("");
+}
+
 function renderFilters() {
-  filters.innerHTML = categories.map((category) => `
+  const filterCategories = ["All products", ...categories];
+  filters.innerHTML = filterCategories.map((category) => `
     <button class="filter-button${category === activeCategory ? " is-active" : ""}" type="button" aria-pressed="${category === activeCategory}" data-category="${category}">${category}</button>
   `).join("");
 }
@@ -40,12 +69,12 @@ function renderFilters() {
 function renderProducts() {
   const normalizedQuery = query.trim().toLocaleLowerCase();
   const visibleProducts = products.filter((product) => {
-    const matchesCategory = activeCategory === "All pieces" || product.category === activeCategory;
-    const searchable = `${product.name} ${product.category} ${product.description} ${product.materials.join(" ")} ${product.features.join(" ")}`.toLocaleLowerCase();
+    const matchesCategory = activeCategory === "All products" || product.category === activeCategory;
+    const searchable = `${product.name} ${product.category} ${product.description} ${product.material ?? ""} ${product.dimensions ?? ""}`.toLocaleLowerCase();
     return matchesCategory && (!normalizedQuery || searchable.includes(normalizedQuery));
   });
   grid.innerHTML = visibleProducts.map(productCard).join("");
-  resultCount.textContent = `${visibleProducts.length} ${visibleProducts.length === 1 ? "piece" : "pieces"}`;
+  resultCount.textContent = `${visibleProducts.length} ${visibleProducts.length === 1 ? "product" : "products"}`;
   emptyState.hidden = visibleProducts.length !== 0;
   grid.hidden = visibleProducts.length === 0;
 }
@@ -54,23 +83,29 @@ function renderDetail(product) {
   document.title = `${product.name} | Twins Enterprises`;
   homeView.hidden = true;
   detailView.hidden = false;
-  const materialList = product.materials?.length ? `<div class="detail-spec"><dt>Materials</dt><dd>${product.materials.map((material) => `<span>${material}</span>`).join("")}</dd></div>` : "";
-  const dimensions = product.dimensions ? `<div class="detail-spec"><dt>Dimensions</dt><dd>${product.dimensions}${product.dimensionNote ? '<small>As indicated in the supplied product artwork.</small>' : ""}</dd></div>` : "";
-  const features = product.features?.length ? `<div class="detail-spec"><dt>Details</dt><dd><ul>${product.features.map((feature) => `<li>${feature}</li>`).join("")}</ul></dd></div>` : "";
-  const customization = product.features?.some((feature) => feature.toLowerCase().includes("custom")) ? '<p class="customization-note">Custom designs and sizes are mentioned in the supplied product artwork. Ask us about this piece.</p>' : "";
+  const price = product.wholesalePrice ?? "Not listed in supplied catalogue";
+  const dimensions = product.dimensions
+    ? `<div class="detail-spec"><dt>Dimensions</dt><dd>${product.dimensions}</dd></div>`
+    : "";
+  const material = product.material
+    ? `<div class="detail-spec"><dt>Material</dt><dd>${product.material}</dd></div>`
+    : "";
 
   detailView.innerHTML = `
     <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="./">Home</a><span aria-hidden="true">/</span><a href="./#collection">Collection</a><span aria-hidden="true">/</span><span aria-current="page">${product.name}</span></nav>
     <div class="detail-grid">
-      <div class="detail-image"><img src="${imagePath(product.image)}" alt="${product.name} — original product catalogue artwork" width="816" height="816"></div>
+      <div class="detail-image"><img src="${imagePath(product.image)}" alt="${product.name}"></div>
       <div class="detail-content">
         <p class="eyebrow">${product.category}</p>
         <h1>${product.name}</h1>
         <p class="detail-description">${product.description}</p>
-        <dl class="detail-specs">${dimensions}${materialList}${features}</dl>
-        ${customization}
-        <a class="button button-dark detail-cta" href="${whatsappUrl(`Hello Twins Enterprises, I would like to enquire about the ${product.name}.`)}" target="_blank" rel="noopener noreferrer">Enquire on WhatsApp <span aria-hidden="true">↗</span></a>
-        <p class="detail-contact-note">Ask us about this product, a custom design, or a bulk inquiry.</p>
+        <dl class="detail-specs">
+          <div class="detail-spec"><dt>Wholesale price</dt><dd>${price}</dd></div>
+          <div class="detail-spec"><dt>Minimum order</dt><dd>${product.minimumOrderQuantity} pieces</dd></div>
+          ${dimensions}${material}
+        </dl>
+        <a class="button button-dark detail-cta" href="${whatsappUrl(product)}" target="_blank" rel="noopener noreferrer">Enquire Now on WhatsApp <span aria-hidden="true">↗</span></a>
+        <p class="detail-contact-note">Ask us about this product and ordering.</p>
         <a class="back-link" href="./#collection">← Back to the collection</a>
       </div>
     </div>`;
@@ -89,12 +124,12 @@ search.addEventListener("input", () => {
   renderProducts();
 });
 
-document.querySelectorAll("[data-category-link]").forEach((link) => {
-  link.addEventListener("click", () => {
-    activeCategory = link.dataset.categoryLink;
-    renderFilters();
-    renderProducts();
-  });
+categoryOverview.addEventListener("click", (event) => {
+  const link = event.target.closest("a[data-category-link]");
+  if (!link) return;
+  activeCategory = link.dataset.categoryLink;
+  renderFilters();
+  renderProducts();
 });
 
 const menuToggle = document.querySelector(".menu-toggle");
@@ -111,6 +146,7 @@ navigation.addEventListener("click", (event) => {
   }
 });
 
+renderCategoryOverview();
 renderFilters();
 renderProducts();
 document.querySelector("#current-year").textContent = String(new Date().getFullYear());
@@ -124,6 +160,6 @@ if (productId) {
     document.title = "Product not found | Twins Enterprises";
     homeView.hidden = true;
     detailView.hidden = false;
-    detailView.innerHTML = `<div class="not-found"><p class="eyebrow">PRODUCT NOT FOUND</p><h1>This piece isn’t in the collection.</h1><a class="button button-dark" href="./#collection">Browse the collection <span aria-hidden="true">↗</span></a></div>`;
+    detailView.innerHTML = `<div class="not-found"><p class="eyebrow">PRODUCT NOT FOUND</p><h1>This product isn’t in the collection.</h1><a class="button button-dark" href="./#collection">Browse the collection <span aria-hidden="true">↗</span></a></div>`;
   }
 }
