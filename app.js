@@ -1,17 +1,19 @@
 import { products } from "./products.js";
 
 const imagePath = (filename) => encodeURIComponent(`products/${filename}`).replaceAll("%2F", "/");
-const whatsappUrl = (product) => {
-  const wholesalePrice = product.wholesalePrice ?? "Not listed in supplied catalogue; please confirm";
+const displayWholesalePrice = (product) => product.wholesalePrice
+  ? `₹${product.wholesalePrice.replace(/\/$/, "")} per piece`
+  : "Customized Product";
+const whatsappUrl = (product, quantity) => {
   const message = `Hello Twins Enterprise,
 
-I am interested in the following product:
+I am interested in placing an enquiry for the following product:
 
 Product Name: ${product.name}
-Wholesale Price: ${wholesalePrice}
-Minimum Order Quantity: 50 pieces
+Wholesale Price: ${displayWholesalePrice(product)}
+Quantity Required: ${quantity} Pieces
 
-Please share more details regarding availability and ordering.
+Please share further details regarding availability and ordering.
 
 Thank you.`;
   return `https://wa.me/919015763074?text=${encodeURIComponent(message)}`;
@@ -31,7 +33,6 @@ let query = "";
 
 function productCard(product) {
   const image = imagePath(product.image);
-  const price = product.wholesalePrice ?? "Not listed in supplied catalogue";
   return `
     <article class="product-card">
       <a class="product-card-image" href="?product=${encodeURIComponent(product.id)}" aria-label="View ${product.name} details">
@@ -42,9 +43,12 @@ function productCard(product) {
         <div class="product-card-meta"><span>${product.category}</span><span aria-hidden="true">·</span><span>${product.material ?? "Details not listed"}</span></div>
         <h3><a href="?product=${encodeURIComponent(product.id)}">${product.name}</a></h3>
         <p class="product-card-description">${product.description}</p>
-        <p class="product-card-price"><span>Wholesale price:</span> ${price}</p>
-        <p class="product-card-moq">Minimum order: ${product.minimumOrderQuantity} pieces</p>
-        <a class="card-inquiry" href="${whatsappUrl(product)}" target="_blank" rel="noopener noreferrer">Enquire Now <span aria-hidden="true">↗</span></a>
+        <p class="product-card-price"><span>Wholesale Price:</span> ${displayWholesalePrice(product)}</p>
+        <form class="product-enquiry card-enquiry" data-product-id="${product.id}">
+          <label class="quantity-control">Enter Quantity (Pieces)<input type="number" min="${product.minimumOrderQuantity}" step="1" value="${product.minimumOrderQuantity}" required inputmode="numeric" aria-describedby="quantity-error-card-${product.id}"></label>
+          <p class="quantity-error" id="quantity-error-card-${product.id}" role="alert" hidden>Please enter a whole quantity of at least ${product.minimumOrderQuantity} pieces.</p>
+          <button class="card-inquiry" type="submit">Enquire Now <span aria-hidden="true">↗</span></button>
+        </form>
       </div>
     </article>`;
 }
@@ -83,7 +87,7 @@ function renderDetail(product) {
   document.title = `${product.name} | Twins Enterprises`;
   homeView.hidden = true;
   detailView.hidden = false;
-  const price = product.wholesalePrice ?? "Not listed in supplied catalogue";
+  const price = displayWholesalePrice(product);
   const dimensions = product.dimensions
     ? `<div class="detail-spec"><dt>Dimensions</dt><dd>${product.dimensions}</dd></div>`
     : "";
@@ -100,16 +104,88 @@ function renderDetail(product) {
         <h1>${product.name}</h1>
         <p class="detail-description">${product.description}</p>
         <dl class="detail-specs">
-          <div class="detail-spec"><dt>Wholesale price</dt><dd>${price}</dd></div>
-          <div class="detail-spec"><dt>Minimum order</dt><dd>${product.minimumOrderQuantity} pieces</dd></div>
+          <div class="detail-spec"><dt>Wholesale Price</dt><dd>${price}</dd></div>
           ${dimensions}${material}
         </dl>
-        <a class="button button-dark detail-cta" href="${whatsappUrl(product)}" target="_blank" rel="noopener noreferrer">Enquire Now on WhatsApp <span aria-hidden="true">↗</span></a>
+        <form class="product-enquiry detail-enquiry" data-product-id="${product.id}">
+          <label class="quantity-control">Enter Quantity (Pieces)<input type="number" min="${product.minimumOrderQuantity}" step="1" value="${product.minimumOrderQuantity}" required inputmode="numeric" aria-describedby="quantity-error-detail-${product.id}"></label>
+          <p class="quantity-error" id="quantity-error-detail-${product.id}" role="alert" hidden>Please enter a whole quantity of at least ${product.minimumOrderQuantity} pieces.</p>
+          <button class="button button-dark detail-cta" type="submit">Enquire Now on WhatsApp <span aria-hidden="true">↗</span></button>
+        </form>
         <p class="detail-contact-note">Ask us about this product and ordering.</p>
         <a class="back-link" href="./#collection">← Back to the collection</a>
       </div>
     </div>`;
 }
+
+function handleProductEnquiry(event) {
+  const form = event.target.closest("form[data-product-id]");
+  if (!form) return;
+  event.preventDefault();
+
+  const product = products.find((entry) => entry.id === form.dataset.productId);
+  if (!product) {
+    throw new Error(`Product not found for enquiry: ${form.dataset.productId}`);
+  }
+  const input = form.querySelector('input[type="number"]');
+  const error = form.querySelector(".quantity-error");
+  const quantity = Number(input.value);
+  const isValid = isValidQuantity(product, quantity);
+  input.setCustomValidity(isValid ? "" : quantityErrorMessage(product));
+  error.hidden = isValid;
+  input.setAttribute("aria-invalid", String(!isValid));
+  if (!isValid) {
+    input.reportValidity();
+    return;
+  }
+
+  window.open(whatsappUrl(product, quantity), "_blank", "noopener,noreferrer");
+}
+
+function isValidQuantity(product, quantity) {
+  return Number.isFinite(quantity) && Number.isInteger(quantity) && quantity >= product.minimumOrderQuantity;
+}
+
+function quantityErrorMessage(product) {
+  return `Please enter a whole quantity of at least ${product.minimumOrderQuantity} pieces.`;
+}
+
+function handleInvalidQuantity(event) {
+  const input = event.target;
+  if (!input.matches('input[type="number"]')) return;
+  const form = input.closest("form[data-product-id]");
+  if (!form) return;
+  const product = products.find((entry) => entry.id === form.dataset.productId);
+  if (!product) {
+    throw new Error(`Product not found for enquiry: ${form.dataset.productId}`);
+  }
+  form.querySelector(".quantity-error").hidden = false;
+  input.setAttribute("aria-invalid", "true");
+  input.setCustomValidity(quantityErrorMessage(product));
+}
+
+function clearQuantityError(event) {
+  const input = event.target;
+  if (!input.matches('input[type="number"]')) return;
+  const form = input.closest("form[data-product-id]");
+  if (!form) return;
+  const product = products.find((entry) => entry.id === form.dataset.productId);
+  if (!product) {
+    throw new Error(`Product not found for enquiry: ${form.dataset.productId}`);
+  }
+  const quantity = Number(input.value);
+  if (!isValidQuantity(product, quantity)) return;
+  input.setCustomValidity("");
+  input.setAttribute("aria-invalid", "false");
+  form.querySelector(".quantity-error").hidden = true;
+}
+
+grid.addEventListener("submit", handleProductEnquiry);
+detailView.addEventListener("submit", handleProductEnquiry);
+grid.addEventListener("invalid", handleInvalidQuantity, true);
+detailView.addEventListener("invalid", handleInvalidQuantity, true);
+grid.addEventListener("input", clearQuantityError);
+detailView.addEventListener("input", clearQuantityError);
 
 filters.addEventListener("click", (event) => {
   const button = event.target.closest("button[data-category]");
