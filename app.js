@@ -1,6 +1,12 @@
 import { products } from "./products.js";
 
 const imagePath = (filename) => encodeURIComponent(`products/${filename}`).replaceAll("%2F", "/");
+const optimizedImageSet = (filename) => {
+  const image = `products/optimized/${encodeURIComponent(filename.replace(/\.[^.]+$/, ""))}`;
+  const fullWidth = filename.endsWith(".jpg") ? 1024 : 1200;
+  return `${image}-480.webp 480w, ${image}-${fullWidth}.webp ${fullWidth}w`;
+};
+const cardImageSizes = "(max-width: 640px) calc((100vw - 50px) / 2), (max-width: 900px) min(370px, calc((100vw - 76px) / 2)), min(386px, calc((100vw - 132px) / 3))";
 const displayWholesalePrice = (product) => product.wholesalePrice
   ? `₹${product.wholesalePrice.replace(/\/$/, "")} per piece`
   : "Customized Product";
@@ -36,7 +42,10 @@ function productCard(product) {
   return `
     <article class="product-card">
       <a class="product-card-image" href="?product=${encodeURIComponent(product.id)}" aria-label="View ${product.name} details">
-        <img src="${image}" alt="${product.name}" loading="lazy">
+        <picture>
+          <source type="image/webp" srcset="${optimizedImageSet(product.image)}" sizes="${cardImageSizes}">
+          <img src="${image}" alt="${product.name}" width="1200" height="1200" loading="lazy" decoding="async">
+        </picture>
         <span class="card-view">View product <span aria-hidden="true">↗</span></span>
       </a>
       <div class="product-card-info">
@@ -98,7 +107,7 @@ function renderDetail(product) {
   detailView.innerHTML = `
     <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="./">Home</a><span aria-hidden="true">/</span><a href="./#collection">Collection</a><span aria-hidden="true">/</span><span aria-current="page">${product.name}</span></nav>
     <div class="detail-grid">
-      <div class="detail-image"><img src="${imagePath(product.image)}" alt="${product.name}"></div>
+      <div class="detail-image"><picture><source type="image/webp" srcset="${optimizedImageSet(product.image)}" sizes="(max-width: 640px) calc(100vw - 54px), (max-width: 900px) min(370px, calc((100vw - 96px) / 2)), 560px"><img src="${imagePath(product.image)}" alt="${product.name}" width="1200" height="1200" loading="eager" decoding="async" fetchpriority="high"></picture></div>
       <div class="detail-content">
         <p class="eyebrow">${product.category}</p>
         <h1>${product.name}</h1>
