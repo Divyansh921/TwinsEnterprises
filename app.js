@@ -9,7 +9,7 @@ const optimizedImageSet = (filename) => {
 const cardImageSizes = "(max-width: 640px) calc((100vw - 50px) / 2), (max-width: 900px) min(370px, calc((100vw - 76px) / 2)), min(386px, calc((100vw - 132px) / 3))";
 const displayWholesalePrice = (product) => product.wholesalePrice
   ? `₹${product.wholesalePrice.replace(/\/$/, "")} per piece`
-  : "Customized Product";
+  : "Custom quote";
 const whatsappUrl = (product, quantity) => {
   const message = `Hello Twins Enterprise,
 
@@ -31,11 +31,13 @@ const filters = document.querySelector("#category-filters");
 const search = document.querySelector("#product-search");
 const resultCount = document.querySelector("#result-count");
 const emptyState = document.querySelector("#empty-state");
+const loadMore = document.querySelector("#load-more-products");
 const homeView = document.querySelector("#home-view");
 const detailView = document.querySelector("#product-view");
 const categoryOverview = document.querySelector("#category-overview");
 let activeCategory = "All products";
 let query = "";
+let visibleLimit = 12;
 
 function productCard(product) {
   const image = imagePath(product.image);
@@ -86,10 +88,11 @@ function renderProducts() {
     const searchable = `${product.name} ${product.category} ${product.description} ${product.material ?? ""} ${product.dimensions ?? ""}`.toLocaleLowerCase();
     return matchesCategory && (!normalizedQuery || searchable.includes(normalizedQuery));
   });
-  grid.innerHTML = visibleProducts.map(productCard).join("");
+  grid.innerHTML = visibleProducts.slice(0, visibleLimit).map(productCard).join("");
   resultCount.textContent = `${visibleProducts.length} ${visibleProducts.length === 1 ? "product" : "products"}`;
   emptyState.hidden = visibleProducts.length !== 0;
   grid.hidden = visibleProducts.length === 0;
+  loadMore.hidden = visibleProducts.length === 0 || visibleLimit >= visibleProducts.length;
 }
 
 function renderDetail(product) {
@@ -200,12 +203,14 @@ filters.addEventListener("click", (event) => {
   const button = event.target.closest("button[data-category]");
   if (!button) return;
   activeCategory = button.dataset.category;
+  visibleLimit = 12;
   renderFilters();
   renderProducts();
 });
 
 search.addEventListener("input", () => {
   query = search.value;
+  visibleLimit = 12;
   renderProducts();
 });
 
@@ -213,7 +218,13 @@ categoryOverview.addEventListener("click", (event) => {
   const link = event.target.closest("a[data-category-link]");
   if (!link) return;
   activeCategory = link.dataset.categoryLink;
+  visibleLimit = 12;
   renderFilters();
+  renderProducts();
+});
+
+loadMore.addEventListener("click", () => {
+  visibleLimit += 12;
   renderProducts();
 });
 
