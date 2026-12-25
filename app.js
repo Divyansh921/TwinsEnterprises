@@ -95,8 +95,94 @@ function renderProducts() {
   loadMore.hidden = visibleProducts.length === 0 || visibleLimit >= visibleProducts.length;
 }
 
+const SITE_ORIGIN = "https://twinsenterprises.com.cv";
+
+function setMetaTag(selector, attr, name, content) {
+  let tag = document.head.querySelector(selector);
+  if (!tag) {
+    tag = document.createElement("meta");
+    tag.setAttribute(attr, name);
+    document.head.appendChild(tag);
+  }
+  tag.setAttribute("content", content);
+}
+
+function updatePageMeta({ title, description, url, image, imageAlt, type = "website", robots = "index, follow" }) {
+  document.title = title;
+  setMetaTag('meta[name="description"]', "name", "description", description);
+  setMetaTag('meta[name="robots"]', "name", "robots", robots);
+  let canonical = document.head.querySelector('link[rel="canonical"]');
+  if (!canonical) {
+    canonical = document.createElement("link");
+    canonical.setAttribute("rel", "canonical");
+    document.head.appendChild(canonical);
+  }
+  canonical.setAttribute("href", url);
+  setMetaTag('meta[property="og:type"]', "property", "og:type", type);
+  setMetaTag('meta[property="og:url"]', "property", "og:url", url);
+  setMetaTag('meta[property="og:title"]', "property", "og:title", title);
+  setMetaTag('meta[property="og:description"]', "property", "og:description", description);
+  setMetaTag('meta[property="og:image"]', "property", "og:image", image);
+  setMetaTag('meta[property="og:image:alt"]', "property", "og:image:alt", imageAlt);
+  setMetaTag('meta[name="twitter:title"]', "name", "twitter:title", title);
+  setMetaTag('meta[name="twitter:description"]', "name", "twitter:description", description);
+  setMetaTag('meta[name="twitter:image"]', "name", "twitter:image", image);
+  setMetaTag('meta[name="twitter:image:alt"]', "name", "twitter:image:alt", imageAlt);
+  document.head.querySelector('meta[property="og:image:width"]')?.remove();
+  document.head.querySelector('meta[property="og:image:height"]')?.remove();
+}
+
+function injectProductSchema(product, productUrl, productImageUrl) {
+  const schema = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.name,
+    sku: product.id.toUpperCase(),
+    category: product.category,
+    description: product.description,
+    image: productImageUrl,
+    url: productUrl,
+    brand: {
+      "@type": "Brand",
+      name: "Twins Enterprises"
+    }
+  };
+  if (product.material) {
+    schema.material = product.material;
+  }
+  if (product.wholesalePrice) {
+    schema.offers = {
+      "@type": "Offer",
+      url: productUrl,
+      priceCurrency: "INR",
+      price: product.wholesalePrice.replace(/\/$/, ""),
+      availability: "https://schema.org/InStock",
+      seller: {
+        "@id": `${SITE_ORIGIN}/#organization`
+      }
+    };
+  }
+  const script = document.createElement("script");
+  script.type = "application/ld+json";
+  script.id = "product-jsonld";
+  script.textContent = JSON.stringify(schema);
+  document.head.querySelector("#product-jsonld")?.remove();
+  document.head.appendChild(script);
+}
+
 function renderDetail(product) {
-  document.title = `${product.name} | Twins Enterprises`;
+  const productUrl = `${SITE_ORIGIN}/?product=${encodeURIComponent(product.id)}`;
+  const productImageUrl = `${SITE_ORIGIN}/${imagePath(product.image)}`;
+  const metaDescription = `${product.name} (${product.category}${product.material ? `, ${product.material}` : ""}). ${product.description} Wholesale: ${displayWholesalePrice(product)}.`;
+  updatePageMeta({
+    title: `${product.name} | Twins Enterprises`,
+    description: metaDescription,
+    url: productUrl,
+    image: productImageUrl,
+    imageAlt: product.name,
+    type: "product"
+  });
+  injectProductSchema(product, productUrl, productImageUrl);
   homeView.hidden = true;
   detailView.hidden = false;
   const price = displayWholesalePrice(product);
@@ -253,7 +339,14 @@ if (productId) {
   if (product) {
     renderDetail(product);
   } else {
-    document.title = "Product not found | Twins Enterprises";
+    updatePageMeta({
+      title: "Product Not Found | Twins Enterprises",
+      description: "This product isn’t in the Twins Enterprises collection. Browse our CNC-crafted décor catalogue instead.",
+      url: `${SITE_ORIGIN}/`,
+      image: `${SITE_ORIGIN}/logo/logo%201.jpeg`,
+      imageAlt: "Twins Enterprises logo",
+      robots: "noindex, follow"
+    });
     homeView.hidden = true;
     detailView.hidden = false;
     detailView.innerHTML = `<div class="not-found"><p class="eyebrow">PRODUCT NOT FOUND</p><h1>This product isn’t in the collection.</h1><a class="button button-dark" href="./#collection">Browse the collection <span aria-hidden="true">↗</span></a></div>`;
