@@ -5,6 +5,13 @@ if (!response.ok) {
 
 const catalogue = await response.json();
 
+const formatDimensions = (value) => {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  return /inch(es)?/i.test(trimmed) ? trimmed : `${trimmed} inch`;
+};
+
 export const products = Object.entries(catalogue).map(([sku, item]) => ({
   id: sku.toLowerCase(),
   name: item.title,
@@ -14,7 +21,7 @@ export const products = Object.entries(catalogue).map(([sku, item]) => ({
   wholesalePrice: item["Wholesale price"] && item["Wholesale price"].toUpperCase() !== "NA"
     ? item["Wholesale price"]
     : null,
-  dimensions: item["dimensions(l x b x h) or Diameter"] || null,
+  dimensions: formatDimensions(item["dimensions(l x b x h) or Diameter"]),
   material: item.material || null,
   minimumOrderQuantity: 50
 }));

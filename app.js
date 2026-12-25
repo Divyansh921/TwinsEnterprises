@@ -187,7 +187,7 @@ function renderDetail(product) {
   detailView.hidden = false;
   const price = displayWholesalePrice(product);
   const dimensions = product.dimensions
-    ? `<div class="detail-spec"><dt>Dimensions</dt><dd>${product.dimensions}</dd></div>`
+    ? `<div class="detail-spec"><dt>Dimensions (in.)</dt><dd>${product.dimensions}<small>All values are in inches</small></dd></div>`
     : "";
   const material = product.material
     ? `<div class="detail-spec"><dt>Material</dt><dd>${product.material}</dd></div>`
